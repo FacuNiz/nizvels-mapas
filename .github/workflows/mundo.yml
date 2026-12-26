@@ -1,0 +1,42 @@
+# Recorta el mapa del mundo de la versión diaria de Protomaps y lo publica. Corre al cambiar este archivo o a mano.
+name: Mapa del mundo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/mundo.yml
+permissions:
+  contents: write
+concurrency:
+  group: mundo
+jobs:
+  mundo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Recortar
+        run: |
+          set -euo pipefail
+          for i in 0 1 2 3 4 5 6; do
+            dia=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -fsI -o /dev/null "https://build.protomaps.com/$dia.pmtiles"; then break; fi
+          done
+          go install github.com/protomaps/go-pmtiles@v1.31.2
+          pm="$(go env GOPATH)/bin/go-pmtiles"
+          "$pm" extract "https://build.protomaps.com/$dia.pmtiles" mundo.pmtiles --maxzoom=8 --download-threads=8 2>&1 | tail -5
+          "$pm" verify mundo.pmtiles
+          "$pm" show mundo.pmtiles
+          # La app compara esto al terminar de bajar, para no usar un archivo cortado.
+          printf '{"version":"%s","bytes":%s,"sha256":"%s","zoom":8}\n' "$dia" "$(stat -c %s mundo.pmtiles)" "$(sha256sum mundo.pmtiles | cut -d' ' -f1)" | tee mundo.json
+          echo "dia=$dia" >> "$GITHUB_ENV"
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "mundo-$dia" > /dev/null 2>&1 || gh release create "mundo-$dia" --target "$GITHUB_SHA" --title "Mapa del mundo, $dia" --notes "Hasta zoom 8. © OpenStreetMap, ODbL."
+          gh release upload "mundo-$dia" mundo.pmtiles mundo.json --clobber
