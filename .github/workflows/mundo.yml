@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/mundo.yml
       - herramientas/aliviar.py
+      - herramientas/relieve.py
 permissions:
   contents: write
 concurrency:
@@ -31,11 +32,17 @@ jobs:
           pm="$(go env GOPATH)/bin/go-pmtiles"
           "$pm" extract "https://build.protomaps.com/$dia.pmtiles" entero.pmtiles --maxzoom=8 --download-threads=8 2>&1 | tail -5
           # Sin los terrenos chicos, que son casi todo el peso y trababan el mapa.
-          python3 -m venv py && py/bin/pip -q install pmtiles==3.8.2
-          py/bin/python herramientas/aliviar.py entero.pmtiles mundo.pmtiles
-          dia="$dia-liviano"
-          "$pm" verify mundo.pmtiles
-          "$pm" show mundo.pmtiles
+          python3 -m venv py && py/bin/pip -q install pmtiles==3.8.2 pillow numpy
+          py/bin/python herramientas/aliviar.py entero.pmtiles liviano.pmtiles
+          dia="$dia-relieve-liviano"
+          "$pm" verify liviano.pmtiles
+          "$pm" show liviano.pmtiles
+          # Las alturas, para las sombras de las montañas. Van pegadas al final: es un solo archivo para bajar.
+          "$pm" extract https://download.mapterhorn.com/planet.pmtiles alturas.pmtiles --maxzoom=6 --download-threads=8 2>&1 | tail -5
+          py/bin/python herramientas/relieve.py alturas.pmtiles liviano.pmtiles mundo.pmtiles
+          "$pm" verify relieve.pmtiles
+          curl -fsS -o fuentes-relieve.json https://download.mapterhorn.com/attribution.json
+          ls -l ./*.pmtiles
           # La app compara esto al terminar de bajar, para no usar un archivo cortado.
           printf '{"version":"%s","bytes":%s,"sha256":"%s","zoom":8}\n' "$dia" "$(stat -c %s mundo.pmtiles)" "$(sha256sum mundo.pmtiles | cut -d' ' -f1)" | tee mundo.json
           echo "dia=$dia" >> "$GITHUB_ENV"
@@ -44,5 +51,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "mundo-$dia" > /dev/null 2>&1 || gh release create "mundo-$dia" --target "$GITHUB_SHA" --title "Mapa del mundo, $dia" --notes "Hasta zoom 8, sin terrenos chicos. © OpenStreetMap, ODbL."
-          gh release upload "mundo-$dia" mundo.pmtiles mundo.json --clobber
+          # Primero como borrador: hasta que esté todo subido, la app sigue viendo el anterior.
+          if ! gh release view "mundo-$dia" > /dev/null 2>&1; then
+            gh release create "mundo-$dia" --draft --target "$GITHUB_SHA" --title "Mapa del mundo, $dia" --notes "Hasta zoom 8, sin terrenos chicos, y el relieve hasta zoom 6. © OpenStreetMap, ODbL. Relieve © Mapterhorn y sus fuentes (fuentes-relieve.json, https://mapterhorn.com/attribution), modificado: redondeado a 10 metros y con el mar en cero."
+          fi
+          gh release upload "mundo-$dia" mundo.pmtiles mundo.json fuentes-relieve.json --clobber
+          gh release edit "mundo-$dia" --draft=false --latest

@@ -3,3 +3,5 @@
 Mapa del mundo hasta zoom 8 en formato PMTiles, para verlo sin internet. Está en [Releases](../../releases).
 
 Datos de © [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL, tomados de la versión diaria de [Protomaps](https://protomaps.com).
+
+Al final del archivo va pegado un segundo PMTiles con las alturas del terreno hasta zoom 6 (Terrarium, WebP). Son de © [Mapterhorn](https://mapterhorn.com/attribution) y sus fuentes, que se publican en `fuentes-relieve.json`. Están modificadas: redondeadas a 10 metros y con lo que está bajo el nivel del mar en cero.
