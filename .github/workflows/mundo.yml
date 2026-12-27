@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - .github/workflows/mundo.yml
+      - herramientas/aliviar.py
 permissions:
   contents: write
 concurrency:
@@ -14,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version: stable
@@ -27,7 +29,11 @@ jobs:
           done
           go install github.com/protomaps/go-pmtiles@v1.31.2
           pm="$(go env GOPATH)/bin/go-pmtiles"
-          "$pm" extract "https://build.protomaps.com/$dia.pmtiles" mundo.pmtiles --maxzoom=8 --download-threads=8 2>&1 | tail -5
+          "$pm" extract "https://build.protomaps.com/$dia.pmtiles" entero.pmtiles --maxzoom=8 --download-threads=8 2>&1 | tail -5
+          # Sin los terrenos chicos, que son casi todo el peso y trababan el mapa.
+          python3 -m venv py && py/bin/pip -q install pmtiles==3.8.2
+          py/bin/python herramientas/aliviar.py entero.pmtiles mundo.pmtiles
+          dia="$dia-liviano"
           "$pm" verify mundo.pmtiles
           "$pm" show mundo.pmtiles
           # La app compara esto al terminar de bajar, para no usar un archivo cortado.
@@ -38,5 +44,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "mundo-$dia" > /dev/null 2>&1 || gh release create "mundo-$dia" --target "$GITHUB_SHA" --title "Mapa del mundo, $dia" --notes "Hasta zoom 8. © OpenStreetMap, ODbL."
+          gh release view "mundo-$dia" > /dev/null 2>&1 || gh release create "mundo-$dia" --target "$GITHUB_SHA" --title "Mapa del mundo, $dia" --notes "Hasta zoom 8, sin terrenos chicos. © OpenStreetMap, ODbL."
           gh release upload "mundo-$dia" mundo.pmtiles mundo.json --clobber
