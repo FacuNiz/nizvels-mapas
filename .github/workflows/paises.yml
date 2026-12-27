@@ -1,0 +1,79 @@
+# Las calles de cada país, para bajarlas de a uno. Corre al cambiar estos archivos o a mano.
+name: Calles por país
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/paises.yml
+      - herramientas/paises.py
+      - datos/contornos.geojson.gz
+permissions:
+  contents: write
+concurrency:
+  group: paises
+jobs:
+  dia:
+    runs-on: ubuntu-latest
+    outputs:
+      dia: ${{ steps.dia.outputs.dia }}
+    steps:
+      # El mismo día para todos: si no, los bordes entre países no coinciden.
+      - id: dia
+        run: |
+          for i in 0 1 2 3 4 5; do
+            dia=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -fsI -o /dev/null "https://build.protomaps.com/$dia.pmtiles"; then break; fi
+          done
+          echo "dia=$dia" >> "$GITHUB_OUTPUT"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view paises > /dev/null 2>&1 || gh release create paises --latest=false --title "Calles por país" \
+            --notes "Un archivo por país, del zoom 9 al 13 (algunos muy grandes, menos). © OpenStreetMap, ODbL, tomado de Protomaps y aliviado. Contornos: Overture Maps, ODbL."
+  hacer:
+    needs: dia
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        parte: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Recortar
+        run: |
+          go install github.com/protomaps/go-pmtiles@v1.31.2
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          python3 -m venv py && py/bin/pip -q install pmtiles==3.8.2
+          py/bin/python herramientas/paises.py ${{ needs.dia.outputs.dia }} ${{ matrix.parte }} 12 salida
+      - name: Subir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload paises salida/*.pmtiles --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lista-${{ matrix.parte }}
+          path: salida/*.json
+  # Recién cuando está todo subido: la app mira esta lista para saber qué hay.
+  lista:
+    needs: hacer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lista-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          jq -cs 'add' paises-*.json > paises.json
+          jq -r 'length, ([.[].bytes] | add / 1e9), ([.[] | select(.zoom < 13)] | length)' paises.json
+          gh release upload paises paises.json --clobber
