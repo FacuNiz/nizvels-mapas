@@ -1,0 +1,67 @@
+# Canadá (72), Rusia (226), Estados Unidos (81) y China (136), de cerca. Corre al cambiar estos archivos o a mano.
+name: Calles de los países enormes
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/enormes.yml
+      - herramientas/enormes.py
+permissions:
+  contents: write
+concurrency:
+  group: paises
+jobs:
+  dia:
+    runs-on: ubuntu-latest
+    outputs:
+      dia: ${{ steps.dia.outputs.dia }}
+    steps:
+      # El mismo día que los demás países, si todavía está.
+      - id: dia
+        run: |
+          curl -fsSL -o paises.json "https://github.com/$GITHUB_REPOSITORY/releases/download/paises/paises.json"
+          dia=$(jq -r '."117".version' paises.json)
+          curl -fsI -o /dev/null "https://build.protomaps.com/$dia.pmtiles"
+          echo "dia=$dia" >> "$GITHUB_OUTPUT"
+  hacer:
+    needs: dia
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - { pais: 72, zoom: 12 }
+          - { pais: 72, zoom: 13 }
+          - { pais: 226, zoom: 12 }
+          - { pais: 226, zoom: 13 }
+          - { pais: 81, zoom: 12 }
+          - { pais: 81, zoom: 13 }
+          - { pais: 136, zoom: 13 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - run: |
+          go install github.com/protomaps/go-pmtiles@v1.31.2
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          python3 -m venv py && py/bin/pip -q install pmtiles==3.8.2
+          py/bin/python herramientas/enormes.py ${{ needs.dia.outputs.dia }} ${{ matrix.pais }} ${{ matrix.zoom }} salida
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload paises salida/*.pmtiles --clobber
+  lista:
+    needs: hacer
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # {"72": {"12": "72-20261227-z12", "13": "72-20261227-z13"}, ...}
+          gh api "repos/$GH_REPO/releases/tags/paises" --jq .id > id
+          gh api --paginate "repos/$GH_REPO/releases/$(cat id)/assets?per_page=100" --jq '.[].name' | grep -- '-z1[0-9]\.pmtiles$' | sort \
+            | jq -Rcn '[inputs | capture("^(?<n>(?<p>[0-9]+)-[0-9]+-z(?<z>[0-9]+))\\.pmtiles$")] | reduce .[] as $a ({}; .[$a.p][$a.z] = $a.n)' | tee enormes.json
+          gh release upload paises enormes.json --clobber
