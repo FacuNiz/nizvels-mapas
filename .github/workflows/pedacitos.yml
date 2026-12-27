@@ -1,0 +1,24 @@
+# El mapa del mundo con más detalle, junto a las calles: la app lee de a pedacitos cuando hay internet. Corre al cambiar este archivo o a mano.
+name: Mundo para leer con internet
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/pedacitos.yml
+permissions:
+  contents: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release download --pattern mundo.pmtiles --pattern mundo.json
+          test "$(sha256sum mundo.pmtiles | cut -d' ' -f1)" = "$(jq -r .sha256 mundo.json)"
+          # 0-20261227.pmtiles: el 0 es el mundo entero.
+          nombre="0-$(jq -r .version mundo.json | cut -c1-8).pmtiles"
+          mv mundo.pmtiles "$nombre"
+          gh release upload paises "$nombre" --clobber
