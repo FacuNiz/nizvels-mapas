@@ -12,4 +12,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload paises ./*.pmtiles --clobber
+        run: gh release upload paises ./*.* --clobber
