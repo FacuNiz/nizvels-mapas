@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [nombres, hoteles-osm]
+        que: [comer-resto, wikidata, hoteles-osm-todos]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
