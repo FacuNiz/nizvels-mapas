@@ -47,6 +47,24 @@ elif QUE == "comer":
     lugares("restaurant|bistro|brasserie|gastropub|steakhouse|fine_dining", 0.5)
 elif QUE == "comer-resto":
     lugares("restaurant|bistro|brasserie|gastropub|steakhouse|fine_dining|\\bbar\\b|cafe", 0, 0.5)
+elif QUE == "por-nombre":
+    # Todo lo que se llame igual que alguno de datos/nombres.json, sea lo que sea.
+    db = base()
+    db.execute("create table pide as select unnest(from_json(content, '[\"VARCHAR\"]')) n from read_text('datos/nombres.json')")
+    db.execute(f"""create table hay as
+      select names.primary n, nullif(array_to_string(list_distinct(map_values(names.common)), '|'), '') otros, addresses[1].country pais, addresses[1].locality ciudad, basic_category clase,
+             round(confidence, 2)::float c, round((bbox.xmin + bbox.xmax) / 2, 5) x, round((bbox.ymin + bbox.ymax) / 2, 5) y
+      from read_parquet('{S3}/theme=places/type=place/*', hive_partitioning=true)
+      where lower(names.primary) in (select n from pide) or list_has_any(list_transform(map_values(names.common), lambda v: lower(v)), (select list(n) from pide))""")
+    print(db.execute("select count(*) from hay").fetchone(), flush=True)
+    for tipo in ("land", "water", "land_use", "infrastructure"):
+        db.execute(f"""insert into hay
+          select names.primary, nullif(array_to_string(list_distinct(map_values(names.common)), '|'), ''), null, null, concat_ws('/', subtype, class), null,
+                 round((bbox.xmin + bbox.xmax) / 2, 5), round((bbox.ymin + bbox.ymax) / 2, 5)
+          from read_parquet('{S3}/theme=base/type={tipo}/*', hive_partitioning=true)
+          where lower(names.primary) in (select n from pide) or list_has_any(list_transform(map_values(names.common), lambda v: lower(v)), (select list(n) from pide))""")
+        print(tipo, db.execute("select count(*) from hay").fetchone(), flush=True)
+    db.execute(f"copy hay to '{SALE}/por-nombre.json' (format json, array true)")
 elif QUE == "wikidata":
     PEDIDOS = {
         "hotel": "?i wdt:P31/wdt:P279* wd:Q27686.", "resort": "?i wdt:P31/wdt:P279* wd:Q875157.", "restaurante": "?i wdt:P31/wdt:P279* wd:Q11707.",

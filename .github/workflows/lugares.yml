@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/lugares.yml
       - herramientas/lugares.py
+      - datos/nombres.json
 permissions:
   contents: write
 jobs:
@@ -13,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [comer-resto, wikidata, hoteles-osm-todos]
+        que: [por-nombre]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
