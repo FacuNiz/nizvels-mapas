@@ -34,7 +34,7 @@ def lugares(rubros, minimo):
     estado = "operating_status" if "operating_status" in hay else "null"
     db.execute(f"""copy (
       select names.primary n, nullif(array_to_string(list_distinct(map_values(names.common)), '|'), '') otros, addresses[1].country pais, addresses[1].locality ciudad,
-             addresses[1].freeform calle, websites[1] web, phones[1] tel, round(confidence, 2)::float c, categories.primary rubro, {estado} estado,
+             addresses[1].freeform calle, websites[1] web, phones[1] tel, round(confidence, 2)::float c, basic_category rubro, {estado} estado,
              round((bbox.xmin + bbox.xmax) / 2, 5) x, round((bbox.ymin + bbox.ymax) / 2, 5) y
       from {de} where names.primary is not null and confidence >= {minimo} and regexp_matches({rubro}, '{rubros}')
     ) to '{SALE}/{QUE}.parquet' (format parquet, compression zstd, compression_level 9)""")
@@ -44,7 +44,7 @@ def lugares(rubros, minimo):
 if QUE == "dormir":
     lugares("hotel|resort|lodg|accommodation|bed_and_breakfast|hostel|guest_house|riad|ryokan|retreat|safari|cruise|\\binn\\b", 0)
 elif QUE == "comer":
-    lugares("restaurant|bistro|brasserie|gastropub|steakhouse|diner|eat_and_drink|food_and_drink", 0.3)
+    lugares("restaurant|bistro|brasserie|gastropub|steakhouse|fine_dining", 0.5)
 elif QUE == "naturaleza":
     db = base()
     partes = []

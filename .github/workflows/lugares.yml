@@ -1,4 +1,4 @@
-# Lugares del mundo con nombre, para comparar listas. Queda dos días como archivo de la corrida, no se publica. Corre al cambiar estos archivos o a mano.
+# Lugares del mundo con nombre, para comparar listas. Queda en la versión `lugares`. Corre al cambiar estos archivos o a mano.
 name: Lugares con nombre
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - .github/workflows/lugares.yml
       - herramientas/lugares.py
 permissions:
-  contents: read
+  contents: write
 jobs:
   juntar:
     strategy:
@@ -19,9 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: pip install -q duckdb && python3 herramientas/lugares.py s ${{ matrix.que }} && ls -l s
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.que }}
-          path: s
-          retention-days: 2
-          compression-level: 1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view lugares > /dev/null 2>&1 || gh release create lugares --prerelease --title "Lugares con nombre" --notes "Overture Maps (CDLA Permissive 2.0 y ODbL), GeoNames (CC BY 4.0) y © colaboradores de OpenStreetMap (ODbL)." || true
+          gh release upload lugares s/* --clobber
