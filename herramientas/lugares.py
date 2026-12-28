@@ -45,6 +45,37 @@ if QUE == "dormir":
     lugares("hotel|resort|lodg|accommodation|bed_and_breakfast|hostel|guest_house|riad|ryokan|retreat|safari|cruise|\\binn\\b", 0)
 elif QUE == "comer":
     lugares("restaurant|bistro|brasserie|gastropub|steakhouse|fine_dining", 0.5)
+elif QUE == "nombres":
+    # Lo que por el nombre parece un hotel aunque tenga otro rubro, y todo lo de los países que son casi solo turismo.
+    PALABRAS = "\\b(hotels?|hôtel|resorts?|lodge|suites|villas?|retreat|palace|palacio|palazzo|manor|castle|residences?|camp|ritz|four seasons|mandarin oriental|st\\.? regis|waldorf|fairmont|rosewood|shangri|aman\\w*|six senses|bulgari|bvlgari|hyatt|banyan tree|alila|taj|oberoi|raffles|soneva|belmond|cheval blanc|langham|jumeirah|one&only|capella|como|auberge|firmdale|dorchester|kempinski|sofitel|anantara|w)\\b"
+    CHICOS = "'MV','SC','BT','BL','MF','TC','KY','BM','KN','AI','AG','VC','LC','VG','GD','AW','CW','BQ','PF','FJ','PW','BW','RW','MO'"
+    db = base()
+    db.execute(f"""copy (
+      select names.primary n, nullif(array_to_string(list_distinct(map_values(names.common)), '|'), '') otros, addresses[1].country pais, addresses[1].locality ciudad,
+             addresses[1].freeform calle, websites[1] web, phones[1] tel, round(confidence, 2)::float c, basic_category rubro, operating_status estado,
+             round((bbox.xmin + bbox.xmax) / 2, 5) x, round((bbox.ymin + bbox.ymax) / 2, 5) y
+      from read_parquet('{S3}/theme=places/type=place/*', hive_partitioning=true)
+      where names.primary is not null and confidence >= 0.4 and (addresses[1].country in ({CHICOS}) or regexp_matches(lower(names.primary), '{PALABRAS}'))
+        and not regexp_matches(lower(concat_ws(' ', basic_category, cast(taxonomy as varchar))), 'hotel|resort|lodg|accommodation|bed_and_breakfast|hostel|guest_house|real_estate|school|church|hospital|pharmacy|gas_station|bank')
+    ) to '{SALE}/nombres.parquet' (format parquet, compression zstd, compression_level 9)""")
+    print(db.execute(f"select count(*) from '{SALE}/nombres.parquet'").fetchone())
+elif QUE == "hoteles-osm":
+    AREAS = "MV SC BT BL MF TC KY BM KN AI AG VC LC VG GD PF FJ BW RW TZ KE MO ME MU".split()
+    pedido = '[out:json][timeout:900];(nwr["tourism"~"^(hotel|resort|guest_house)$"]["stars"~"^5"]["name"];nwr["tourism"="hotel"]["brand"]["name"];nwr["leisure"="resort"]["name"];' + "".join(
+        f'area["ISO3166-1"="{a}"]->.{a.lower()};nwr["tourism"~"^(hotel|resort|guest_house|camp_site|chalet)$"]["name"](area.{a.lower()});' for a in AREAS) + ");out center tags;"
+    for sitio in ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass-api.de/api/interpreter"]:
+        try:
+            r = urllib.request.Request(sitio, urllib.parse.urlencode({"data": pedido}).encode(), {"User-Agent": "Mapas/1.0"})
+            datos = json.load(urllib.request.urlopen(r, timeout=1000))["elements"]
+            break
+        except Exception as e:
+            print(sitio, e, flush=True)
+            time.sleep(60)
+    else:
+        sys.exit("Overpass no contesta")
+    print(len(datos))
+    van = ("name", "name:en", "alt_name", "old_name", "official_name", "brand", "stars", "website", "contact:website", "phone", "contact:phone", "addr:street", "addr:housenumber", "addr:city", "tourism")
+    (SALE / "hoteles-osm.json").write_text(json.dumps([{"id": f"{e['type'][0]}{e['id']}", "x": (e.get("center") or e)["lon"], "y": (e.get("center") or e)["lat"], **{k: v for k, v in e["tags"].items() if k in van}} for e in datos if "center" in e or "lon" in e], ensure_ascii=False))
 elif QUE == "naturaleza":
     db = base()
     partes = []
