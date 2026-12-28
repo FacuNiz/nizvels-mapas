@@ -1,0 +1,27 @@
+# Lugares del mundo con nombre, para comparar listas. Queda dos días como archivo de la corrida, no se publica. Corre al cambiar estos archivos o a mano.
+name: Lugares con nombre
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/lugares.yml
+      - herramientas/lugares.py
+permissions:
+  contents: read
+jobs:
+  juntar:
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [dormir, comer, naturaleza, buceo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install -q duckdb && python3 herramientas/lugares.py s ${{ matrix.que }} && ls -l s
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.que }}
+          path: s
+          retention-days: 2
+          compression-level: 1
