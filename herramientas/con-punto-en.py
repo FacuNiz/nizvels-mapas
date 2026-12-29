@@ -45,12 +45,20 @@ with concurrent.futures.ThreadPoolExecutor(2) as grupo:
     list(grupo.map(bajar, [INDICE, "geo_tags.sql.gz", "langlinks.sql.gz", "page_props.sql.gz", "redirect.sql.gz"]))
 
 t0 = time.time()
-puntos = {}
+puntos, otros = {}, {}
 fila = re.compile(rb"\(\d+,(\d+)," + T + rb",(\d),(-?[\d.eE-]+),(-?[\d.eE-]+),(?:[^,']+),(NULL|" + T + rb")")
 for l in renglones("geo_tags"):
     for pagina, globo, primero, y, x, _, tipo in fila.findall(l):
-        if globo == b"earth" and primero == b"1":
-            puntos[int(pagina)] = (float(x), float(y), tipo.decode())
+        if globo != b"earth":
+            continue
+        este = (float(x), float(y), tipo.decode())
+        if primero == b"1":
+            puntos[int(pagina)] = este
+        else:
+            otros.setdefault(int(pagina), []).append(este)
+# A muchos artículos conocidos la tabla les anota el punto como uno más. Con pocos, el primero es el del lugar; con muchos, es una lista.
+print("con punto principal", len(puntos), flush=True)
+puntos.update((p, v[0]) for p, v in otros.items() if p not in puntos and len(v) <= 3)
 print("con punto", len(puntos), round(time.time() - t0), flush=True)
 assert len(puntos) > 500_000 or "ensayo" in sys.argv
 
