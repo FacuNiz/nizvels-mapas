@@ -31,7 +31,7 @@ def pedir(sitio, **q):
             if "error" not in r:
                 return r
             print(sitio, r["error"].get("code"), flush=True)
-            time.sleep(10)
+            time.sleep(30)
         except urllib.error.HTTPError as e:
             espera = int(e.headers.get("retry-after") or 0)
             print(sitio, e.code, "espera", espera, flush=True)
@@ -55,7 +55,7 @@ def guardar(nombre, d):
 def articulos(idioma, titulos):
     sale = {}
     for grupo in de_a(titulos, 20):
-        q = pedir(f"{idioma}.wikipedia.org", action="query", prop="extracts|pageimages|coordinates|description|pageprops", exintro=1, explaintext=1, exlimit=20, piprop="thumbnail", pithumbsize=640, pilimit=50, colimit=50, ppprop="disambiguation|wikibase_item", redirects=1, titles="|".join(grupo)).get("query", {})
+        q = pedir(f"{idioma}.wikipedia.org", action="query", prop="extracts|pageimages|coordinates|description|pageprops|langlinks", lllang="es", lllimit="max", exintro=1, explaintext=1, exlimit=20, piprop="thumbnail", pithumbsize=640, pilimit=50, colimit=50, ppprop="disambiguation|wikibase_item", redirects=1, titles="|".join(grupo)).get("query", {})
         va = {x["from"]: x["to"] for x in [*q.get("normalized", []), *q.get("redirects", [])]}
         hay = {p["title"]: p for p in q.get("pages", []) if not p.get("missing") and "disambiguation" not in p.get("pageprops", {})}
         for t in grupo:
@@ -64,7 +64,7 @@ def articulos(idioma, titulos):
                 a = va.get(a, a)
             if p := hay.get(a):
                 c = (p.get("coordinates") or [{}])[0]
-                sale[t] = {"titulo": p["title"], "texto": p.get("extract", ""), "detalle": p.get("description", ""), "chica": p.get("thumbnail", {}).get("source", ""), "x": c.get("lon"), "y": c.get("lat"), "q": p.get("pageprops", {}).get("wikibase_item")}
+                sale[t] = {"titulo": p["title"], "texto": p.get("extract", ""), "detalle": p.get("description", ""), "chica": p.get("thumbnail", {}).get("source", ""), "x": c.get("lon"), "y": c.get("lat"), "q": p.get("pageprops", {}).get("wikibase_item"), "es": next((x["title"] for x in p.get("langlinks", [])), None)}
     return sale
 
 
@@ -80,7 +80,7 @@ if PIDE.get("estrellas"):
                 paginas[p["title"]] = [p["revisions"][0]["timestamp"], p["revisions"][0]["slots"]["main"]["content"]]
     guardar(f"{COMO}-estrellas", paginas)
 
-sitios, datos = {}, {}
+sitios = {}
 for grupo in de_a(PIDE["q"], 50):
     for q, e in pedir("www.wikidata.org", action="wbgetentities", ids="|".join(grupo), props="sitelinks", sitefilter="eswiki|enwiki")["entities"].items():
         s = e.get("sitelinks", {})
@@ -89,10 +89,5 @@ for grupo in de_a(PIDE["q"], 50):
 guardar(f"{COMO}-sitios", sitios)
 en = articulos("en", PIDE["en"] + [t for i, t in sitios.values() if i == "en"])
 guardar(f"{COMO}-en", en)
-# De los pedidos en inglés, su versión en español, y el punto que dice Wikidata.
-for grupo in de_a([en[t]["q"] for t in PIDE["en"] if t in en and en[t]["q"]], 50):
-    for q, e in pedir("www.wikidata.org", action="wbgetentities", ids="|".join(grupo), props="sitelinks|claims|labels", sitefilter="eswiki", languages="es|en")["entities"].items():
-        p = next((c["mainsnak"]["datavalue"]["value"] for c in e.get("claims", {}).get("P625", []) if "datavalue" in c["mainsnak"]), {})
-        datos[q] = {"es": e.get("sitelinks", {}).get("eswiki", {}).get("title"), "nombre": e.get("labels", {}).get("es", {}).get("value"), "x": p.get("longitude"), "y": p.get("latitude")}
-guardar(f"{COMO}-datos", datos)
-guardar(f"{COMO}-es", articulos("es", PIDE["es"] + [t for i, t in sitios.values() if i == "es"] + [d["es"] for d in datos.values() if d["es"]]))
+# De los pedidos en inglés, su versión en español. Sale de Wikipedia: Wikidata suele estar cargada.
+guardar(f"{COMO}-es", articulos("es", PIDE["es"] + [t for i, t in sitios.values() if i == "es"] + [en[t]["es"] for t in PIDE["en"] if t in en and en[t]["es"]]))
