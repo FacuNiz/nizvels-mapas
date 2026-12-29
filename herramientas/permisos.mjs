@@ -1,34 +1,26 @@
-// Qué permiso declara cada servidor de fotos aéreas, leído de su propia ficha.
+// Lo que falta saber de cada servidor de fotos aéreas: permisos, formatos, y si aguanta el uso normal de una persona.
 import { writeFileSync, mkdirSync } from 'node:fs';
-const F = {
-  'br-rj': ['https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Imagens/Mosaico_2024/ImageServer/info/iteminfo?f=json', 'https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Imagens/Mosaico_2024/ImageServer?f=json'],
-  'be-wa': ['https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_LAST/MapServer/info/iteminfo?f=json', 'https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_LAST/MapServer?f=json'],
-  'au-tas': ['https://services.thelist.tas.gov.au/arcgis/rest/services/Basemaps/Orthophoto/MapServer?f=json', 'https://services.thelist.tas.gov.au/arcgis/rest/services/Basemaps/Orthophoto/MapServer/info/iteminfo?f=json'],
-  'au-nsw': ['https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer?f=json', 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/info/iteminfo?f=json'],
-  'au-qld': ['https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer?f=json', 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/info/iteminfo?f=json'],
-  'ca-on': ['https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/AerialImagery/GEO_Imagery_Data_Service_2018to2022/ImageServer?f=json'],
-  tw: ['https://wmts.nlsc.gov.tw/wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'https://maps.nlsc.gov.tw/S09SOA/homePage.action', 'https://data.gov.tw/api/v2/rest/dataset?q=%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F'],
-  hk: ['https://portal.csdi.gov.hk/csdi-webpage/apidoc/MapAPI', 'https://www.landsd.gov.hk/en/survey-mapping/mapping/multi-scale-topographic-mapping/map-api.html', 'https://api.portal.hkmapservice.gov.hk/disclaimer'],
-  'no-sj': ['https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_WMTS_3857/MapServer?f=json', 'https://geodata.npolar.no/'],
-  'be-vl': ['https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0'],
-  ar: ['https://imagenes.ign.gob.ar/geoserver/ows?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0', 'https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG'],
-  cz: ['https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer?f=json', 'https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&text=dSady_podminky&side=dSady_RUIAN'],
-  si: ['https://ipi.eprostor.gov.si/jgp/data', 'https://www.e-prostor.gov.si/dostop/dostop-do-podatkov/dostop-do-javnih-geodetskih-podatkov/'],
-  ee: ['https://geoportaal.maaamet.ee/est/ruumiandmed/ortofotod/teenused-p620.html', 'https://geoportaal.maaamet.ee/docs/Avaandmed/Licence-of-open-data-of-Estonian-Land-Board.pdf'],
-  fi: ['https://kartat.kapsi.fi/'],
-  jp: ['https://maps.gsi.go.jp/development/ichiran.html'],
-  at: ['https://basemap.at/en/', 'https://basemap.at/standard-5/'],
-};
-mkdirSync('p', { recursive: true });
-const interesa = /(licen[cs][ei]|lizenz|creative|cc[- ]?by|copyright|terms|condi[tc]i|uso |usage|nutzung|授權|開放|使用|free of charge|open data|avoin|k[äa]ytt|podm[ií]nky|AccessConstraints|Fees)/i;
-const r = {};
-await Promise.all(Object.entries(F).flatMap(([k, us]) => us.map(async (u) => {
-  try {
-    const q = await fetch(u, { signal: AbortSignal.timeout(40000) }); const t = await q.text();
-    const limpio = t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ');
-    const L = limpio.split(/\n|(?<=[.;,}])\s*(?=["A-Z])/).map((l) => l.trim()).filter((l) => l.length > 3 && interesa.test(l));
-    (r[k] ??= {})[u] = [q.status, t.length, [...new Set(L)].slice(0, 25).map((l) => l.slice(0, 500))];
-  } catch (e) { (r[k] ??= {})[u] = String(e.cause?.code ?? e.name); }
-})));
+import { execSync } from 'node:child_process';
 mkdirSync('c', { recursive: true });
+const r = {};
+const traer = async (u, ms = 30000) => { const t = Date.now(); try { const q = await fetch(u, { headers: { Origin: 'https://localhost' }, signal: AbortSignal.timeout(ms) }); const d = Buffer.from(await q.arrayBuffer()); return { e: q.status, tipo: q.headers.get('content-type') ?? '', cors: q.headers.get('access-control-allow-origin'), d, ms: Date.now() - t }; } catch (e) { return { e: String(e.cause?.code ?? e.name), ms: Date.now() - t }; } };
+const W = 20037508.342789244;
+const caja = (lon, lat, z) => { const n = 2 ** z, x = Math.floor(((lon + 180) / 360) * n), y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n), t = (2 * W) / n; return { x, y, b: [x * t - W, W - (y + 1) * t, (x + 1) * t - W, W - y * t].join(',') }; };
+const wms = (b, v = '1.3.0') => `STYLES=&${v === '1.3.0' ? 'CRS' : 'SRS'}=EPSG:3857&WIDTH=512&HEIGHT=512&VERSION=${v}&SERVICE=WMS&REQUEST=GetMap&BBOX=${b}`;
+const pdf = async (k, u) => { const q = await traer(u); if (!q.d) return (r[k] = q.e); writeFileSync(`c/${k}.pdf`, q.d); try { r[k] = execSync(`pdftotext -layout c/${k}.pdf - | head -c 9000`).toString(); } catch (e) { r[k] = String(e); } };
+const texto = async (k, u) => { const q = await traer(u); r[k] = q.d ? q.d.toString().replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, '\n').replace(/\s*\n\s*/g, '\n').slice(0, 60000) : q.e; };
+await Promise.all([
+  pdf('be-wa', 'https://geoportail.wallonie.be/files/documents/ConditionsSPW/LicServicesSPW.pdf'),
+  texto('fi', 'https://kartat.kapsi.fi/').then(() => { const i = String(r.fi).lastIndexOf('Käyttöehdot'); r.fi = String(r.fi).slice(i, i + 2500); }),
+  texto('ar', 'https://www.ign.gob.ar/descargas/tyc1.html').then(() => (r.ar = String(r.ar).slice(0, 5000))),
+  texto('be-vl', 'https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0').then(async () => { const q = await traer('https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0'); r['be-vl'] = q.d ? [...q.d.toString().matchAll(/<(Format|CRS|Name|MinScaleDenominator|MaxScaleDenominator|AccessConstraints|Fees)>([^<]*)</g)].map((m) => m[1] + '=' + m[2]).slice(0, 80) : q.e; }),
+  // Italia: qué capa contesta en cada lugar, y si corta a las 75.
+  (async () => { const L = {}; const c = caja(12.492, 41.89, 16); const n = caja(12.1387, 46.41, 16);
+    for (const [k, p] of [['roma', c], ['dolomitas', n]]) for (const capa of ['32', '33', '32,OI.ORTOIMMAGINI.2012.33']) for (const v of ['1.3.0', '1.1.1']) { const q = await traer(`https://wms.pcn.minambiente.it/ogc?map=/ms_ogc/WMS_v1.3/raster/ortofoto_colore_12.map&LAYERS=OI.ORTOIMMAGINI.2012.${capa}&FORMAT=image/jpeg&${wms(p.b, v)}`); L[`${k} ${capa.slice(0, 5)} ${v}`] = [q.e, q.tipo, q.d?.length, q.ms, q.tipo?.includes('xml') ? q.d.toString().slice(0, 300) : '']; if (q.tipo?.includes('image')) writeFileSync(`c/it_${k}_${capa.slice(0, 2)}_${v}.jpg`, q.d); }
+    r.it = L; const ms = []; const t = Date.now(); let i = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (i < 110) { const j = i++; const p = caja(12.45 + (j % 11) * 0.006, 41.86 + Math.floor(j / 11) * 0.004, 16); const q = await traer(`https://wms.pcn.minambiente.it/ogc?map=/ms_ogc/WMS_v1.3/raster/ortofoto_colore_12.map&LAYERS=OI.ORTOIMMAGINI.2012.33&FORMAT=image/jpeg&${wms(p.b)}`); ms.push([j, q.e, q.d?.length, q.ms]); } })); r['it-seguidas'] = [Date.now() - t, ms.slice(0, 5), ms.slice(-15)]; })(),
+  // De más lejos: a qué zoom empiezan a servir.
+  ...Object.entries({
+    fr: ['https://data.geopf.fr/tms/1.0.0/ORTHOIMAGERY.ORTHOPHOTOS/{z}/{x}/{y}.jpeg', 6.865, 45.833], es: ['https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg', -5.99, 43.2], ch: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', 7.66, 45.98], at: ['https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg', 12.69, 47.07], jp: ['https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', 138.731, 35.362], us: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', -112.11, 36.06], uy: ['https://mapas.ide.uy/geoserver-raster/ortofotos/ows?LAYERS=ORTOFOTOS_2019&FORMAT=image/jpeg&{wms}', -55.0445, -34.9085], ar: ['https://imagenes.ign.gob.ar/geoserver/ows?LAYERS=mosaicos_vuelos&FORMAT=image/jpeg&{wms}', -68.84, -32.89], pt: ['https://cartografia.dgterritorio.gov.pt/wms/ortos2018?LAYERS=Ortos2018-RGB&FORMAT=image/jpeg&{wms}', -8.67, 37.08], si: ['https://ipi.eprostor.gov.si/wms-si-gurs-dts/wms?LAYERS=SI.GURS.ZPDZ:DOF025&FORMAT=image/jpeg&{wms}', 14.094, 46.363], rj: ['https://pgeo3.rio.rj.gov.br/arcgis/services/Imagens/Mosaico_2024/ImageServer/WMSServer?FORMAT=image/jpeg&LAYERS=Mosaico_2024&{wms}', -43.2105, -22.9519],
+  }).flatMap(([k, [u, lon, lat]]) => [10, 11, 12, 13, 14].map(async (z) => { const c = caja(lon, lat, z); const q = await traer(u.replace('{wms}', wms(c.b)).replace('{z}', z).replace('{x}', c.x).replace('{-y}', 2 ** z - 1 - c.y).replace('{y}', c.y)); (r.zooms ??= {})[`${k} ${z}`] = [q.e, q.d?.length, q.ms]; if (q.tipo?.includes('image')) writeFileSync(`c/z_${k}_${z}.jpg`, q.d); })),
+]);
 writeFileSync('c/permisos.json', JSON.stringify(r, null, 1));

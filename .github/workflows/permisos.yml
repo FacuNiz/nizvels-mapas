@@ -1,4 +1,4 @@
-# Lee qué permiso declara cada servidor de fotos aéreas. Queda en la versión `lugares`, en fotos-permisos.json.
+# Lee qué permiso declara cada servidor de fotos aéreas. Queda en la versión `lugares`, en fotos-permisos.tar.
 name: Permisos
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v6
-      - run: node herramientas/permisos.mjs; mv c/permisos.json fotos-permisos.json
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null; node herramientas/permisos.mjs; tar cf fotos-permisos.tar c
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload lugares fotos-permisos.json --clobber
+        run: gh release upload lugares fotos-permisos.tar --clobber
