@@ -1,0 +1,19 @@
+# Para mirar cómo vienen algunas filas de la copia de Wikipedia.
+name: Mirar la copia
+on:
+  push:
+    paths: [.github/workflows/mirar.yml]
+jobs:
+  mirar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: bajado
+          key: enwiki-tablas
+      - run: |
+          cd bajado; ls -l
+          bzip2 -dc pages-articles-multistream-index.txt.bz2 | grep -E ':(Petra|Dead Sea|Ubud|Mount Kilimanjaro|Itaipu Dam|Skeleton Coast|Stari Most|Eiffel Tower)$' | tee t.txt
+          for p in $(cut -d: -f2 t.txt); do echo "== $p"; zcat geo_tags.sql.gz | grep -aoE "\([0-9]+,$p,[^)]{0,160}\)" | head -4; done
+          zcat geo_tags.sql.gz | head -c 3000
