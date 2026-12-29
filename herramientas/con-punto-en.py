@@ -7,6 +7,7 @@ y las redirecciones que llevan a él separadas con |.
 import collections
 import concurrent.futures
 import gzip
+import multiprocessing
 import pathlib
 import re
 import subprocess
@@ -22,6 +23,8 @@ INDICE = "pages-articles-multistream-index.txt.bz2"
 
 
 def bajar(nombre):
+    if (AQUI / nombre).exists():
+        return
     t0 = time.time()
     subprocess.run(["curl", "-sfL", "--retry", "5", "-A", "Mapas/1.0", "-o", AQUI / nombre, COPIA + nombre], check=True)
     print("bajado", nombre, round((AQUI / nombre).stat().st_size / 1e6), "MB en", round(time.time() - t0), "s", flush=True)
@@ -49,7 +52,7 @@ for l in renglones("geo_tags"):
         if globo == b"earth" and primero == b"1":
             puntos[int(pagina)] = (float(x), float(y), tipo.decode())
 print("con punto", len(puntos), round(time.time() - t0), flush=True)
-assert len(puntos) > 500_000
+assert len(puntos) > 500_000 or "ensayo" in sys.argv
 
 
 def numeros():
@@ -86,7 +89,7 @@ def titulos(cuales):
     return r
 
 
-with concurrent.futures.ProcessPoolExecutor(3) as grupo:
+with concurrent.futures.ProcessPoolExecutor(3, multiprocessing.get_context("fork")) as grupo:
     n, i, a = grupo.submit(numeros), grupo.submit(idiomas), grupo.submit(apuntan)
     a = a.result()
     print("redirecciones", len(a), round(time.time() - t0), flush=True)

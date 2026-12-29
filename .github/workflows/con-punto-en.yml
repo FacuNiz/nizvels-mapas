@@ -14,8 +14,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/cache/restore@v4
+        id: copia
+        with:
+          path: bajado
+          key: enwiki-tablas
       - run: python3 herramientas/con-punto-en.py s && ls -l s
-      - if: always()
-        env:
+      # Si algo falla después de bajar, el próximo intento no baja todo otra vez.
+      - if: always() && steps.copia.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: bajado
+          key: enwiki-tablas
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload lugares s/* --clobber
