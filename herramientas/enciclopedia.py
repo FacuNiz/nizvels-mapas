@@ -15,6 +15,7 @@ SALE = pathlib.Path(sys.argv[1])
 SALE.mkdir(parents=True, exist_ok=True)
 PIDE = json.loads((pathlib.Path(__file__).parent.parent / "datos" / "pedidos.json").read_text())
 PAUSA = 6.2
+COMO = PIDE.get("nombre", "wiki")
 ultimo = 0.0
 
 
@@ -77,7 +78,7 @@ if PIDE.get("estrellas"):
         for p in pedir("en.wikipedia.org", action="query", prop="revisions", rvprop="content|timestamp", rvslots="main", titles="|".join(grupo))["query"]["pages"]:
             if p.get("revisions"):
                 paginas[p["title"]] = [p["revisions"][0]["timestamp"], p["revisions"][0]["slots"]["main"]["content"]]
-    guardar("wiki-estrellas", paginas)
+    guardar(f"{COMO}-estrellas", paginas)
 
 sitios, datos = {}, {}
 for grupo in de_a(PIDE["q"], 50):
@@ -85,13 +86,13 @@ for grupo in de_a(PIDE["q"], 50):
         s = e.get("sitelinks", {})
         if s:
             sitios[q] = ["es", s["eswiki"]["title"]] if "eswiki" in s else ["en", s["enwiki"]["title"]]
-guardar("wiki-sitios", sitios)
+guardar(f"{COMO}-sitios", sitios)
 en = articulos("en", PIDE["en"] + [t for i, t in sitios.values() if i == "en"])
-guardar("wiki-en", en)
+guardar(f"{COMO}-en", en)
 # De los pedidos en inglés, su versión en español, y el punto que dice Wikidata.
 for grupo in de_a([en[t]["q"] for t in PIDE["en"] if t in en and en[t]["q"]], 50):
     for q, e in pedir("www.wikidata.org", action="wbgetentities", ids="|".join(grupo), props="sitelinks|claims|labels", sitefilter="eswiki", languages="es|en")["entities"].items():
         p = next((c["mainsnak"]["datavalue"]["value"] for c in e.get("claims", {}).get("P625", []) if "datavalue" in c["mainsnak"]), {})
         datos[q] = {"es": e.get("sitelinks", {}).get("eswiki", {}).get("title"), "nombre": e.get("labels", {}).get("es", {}).get("value"), "x": p.get("longitude"), "y": p.get("latitude")}
-guardar("wiki-datos", datos)
-guardar("wiki-es", articulos("es", PIDE["es"] + [t for i, t in sitios.values() if i == "es"] + [d["es"] for d in datos.values() if d["es"]]))
+guardar(f"{COMO}-datos", datos)
+guardar(f"{COMO}-es", articulos("es", PIDE["es"] + [t for i, t in sitios.values() if i == "es"] + [d["es"] for d in datos.values() if d["es"]]))
