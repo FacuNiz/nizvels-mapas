@@ -1,0 +1,24 @@
+# Pasa al español los artículos de datos/textos-en.json, que solo están en inglés. Queda en la versión `lugares`.
+name: Traducir
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - herramientas/traducir.py
+      - .github/workflows/traducir.yml
+      - datos/textos-en.json
+permissions:
+  contents: write
+jobs:
+  traducir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          pip install -q ctranslate2 sentencepiece pyyaml
+          mkdir -p s && cp datos/textos-en.json s/
+          python3 herramientas/traducir.py s
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares s/textos-traducidos.json --clobber
