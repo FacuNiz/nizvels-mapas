@@ -18,13 +18,18 @@ CAMPO = re.compile(rb"'((?:[^'\\]|\\.)*)'|([^,']+)")
 
 
 def filas(tabla):
-    t0 = time.time()
+    t0, n = time.time(), 0
     with urllib.request.urlopen(urllib.request.Request(COPIA % tabla, headers={"User-Agent": "Mapas/1.0"}), timeout=120) as r, gzip.open(r) as f:
         for l in f:
-            if l.startswith(b"INSERT INTO"):
+            # Según la versión, las filas van en el renglón del INSERT o en los de abajo.
+            if l.startswith((b"INSERT INTO", b"(")):
                 for m in FILA.finditer(l):
-                    yield [a if a or not b else b for a, b in CAMPO.findall(m[1])]
-    print(tabla, round(time.time() - t0), "s", flush=True)
+                    c = [a if a or not b else b for a, b in CAMPO.findall(m[1])]
+                    if not n:
+                        print(tabla, l[:160], c, flush=True)
+                    n += 1
+                    yield c
+    print(tabla, n, "filas,", round(time.time() - t0), "s", flush=True)
 
 
 puntos = {}
@@ -32,6 +37,7 @@ for c in filas("geo_tags"):
     if c[2] == b"earth" and c[3] == b"1":
         puntos[c[1]] = (float(c[4]), float(c[5]), b"" if c[7] == b"NULL" else c[7])
 print("con punto", len(puntos), flush=True)
+assert puntos
 n = 0
 with gzip.open(SALE / "articulos-con-punto.tsv.gz", "wt") as s:
     for c in filas("page"):
