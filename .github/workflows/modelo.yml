@@ -1,0 +1,25 @@
+# El modelo que pasa del inglés al español (OPUS-MT, Universidad de Helsinki, CC BY 4.0), ya convertido. Queda en la versión `lugares`.
+name: Modelo para traducir
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/modelo.yml]
+permissions:
+  contents: write
+jobs:
+  modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          pip install -q ctranslate2 sentencepiece pyyaml
+          for m in Tatoeba-MT-models/eng-spa/opus-2020-08-18.zip Tatoeba-MT-models/eng-spa/opus-2021-02-19.zip OPUS-MT-models/en-es/opus-2020-01-08.zip; do
+            curl -sfL --retry 3 -A "listas-de-lugares/1.0" -o modelo.zip "https://object.pouta.csc.fi/$m" && echo "$m" && break
+          done
+          unzip -q modelo.zip -d original
+          ct2-opus-mt-converter --model_dir original --output_dir modelo --quantization int8 --force
+          cp original/source.spm original/target.spm modelo/
+          tar czf modelo-en-es.tar.gz modelo && ls -l modelo modelo-en-es.tar.gz
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares modelo-en-es.tar.gz --clobber -R "$GITHUB_REPOSITORY"
