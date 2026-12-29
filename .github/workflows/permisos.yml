@@ -1,0 +1,19 @@
+# Lee qué permiso declara cada servidor de fotos aéreas. Queda en la versión `lugares`, en fotos-permisos.json.
+name: Permisos
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - herramientas/permisos.mjs
+permissions:
+  contents: write
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+      - run: node herramientas/permisos.mjs; mv c/permisos.json fotos-permisos.json
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares fotos-permisos.json --clobber
