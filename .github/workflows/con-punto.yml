@@ -1,0 +1,21 @@
+# Artículos de Wikipedia en español con coordenadas, de la copia de Wikimedia. Queda en la versión `lugares`.
+name: Artículos con punto
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/con-punto.yml
+      - herramientas/con-punto.py
+permissions:
+  contents: write
+jobs:
+  pedir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 herramientas/con-punto.py s && ls -l s
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares s/* --clobber
