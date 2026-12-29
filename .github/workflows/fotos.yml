@@ -1,0 +1,23 @@
+# Prueba qué fotos aéreas públicas se pueden usar. Queda en la versión `lugares`, en fotos-prueba.tar.
+name: Fotos
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - herramientas/fotos.mjs
+      - .github/workflows/fotos.yml
+permissions:
+  contents: write
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          npm i --no-save --silent playwright maplibre-gl@6.23.1
+          npx playwright install --only-shell chromium > /dev/null
+          node herramientas/fotos.mjs; cat s/fotos.json; tar cf fotos-prueba.tar s
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares fotos-prueba.tar --clobber
