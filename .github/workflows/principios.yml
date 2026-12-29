@@ -1,0 +1,25 @@
+# El principio y la foto de cada artículo de Wikipedia con coordenadas, de las copias de Wikimedia. Queda en la versión `lugares`.
+name: Principios de artículos
+on:
+  workflow_dispatch:
+    inputs:
+      idioma:
+        default: en
+  push:
+    paths:
+      - .github/workflows/principios.yml
+      - herramientas/principios.py
+permissions:
+  contents: write
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IDIOMA: ${{ inputs.idioma || 'es' }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install -q pyarrow
+      - run: python3 herramientas/principios.py "$IDIOMA" s && ls -l s
+      - run: gh release upload lugares s/* --clobber
