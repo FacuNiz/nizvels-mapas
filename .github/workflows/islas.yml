@@ -1,0 +1,24 @@
+# Las islas del mundo con nombre. Queda en la versión `lugares`. Corre al cambiar estos archivos o a mano.
+name: Islas con nombre
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/islas.yml
+      - herramientas/islas.py
+permissions:
+  contents: write
+jobs:
+  juntar:
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [overture, wikidata]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install -q duckdb && python3 herramientas/islas.py s ${{ matrix.que }} && ls -l s
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares s/* --clobber
