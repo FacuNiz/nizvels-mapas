@@ -1,18 +1,19 @@
-# El contorno de las regiones con nombre, repartido. Queda en la versión `lugares`. Corre al cambiar este archivo o a mano.
+# El contorno de las regiones con nombre y de los municipios que las arman. Queda en la versión `lugares`. Corre al cambiarlo o a mano.
 name: Contornos de regiones
 on:
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/regiones-trozos.yml
+      - herramientas/regiones_contornos.py
 permissions:
   contents: write
 jobs:
-  trozo:
+  juntar:
     strategy:
       fail-fast: false
       matrix:
-        cual: [0, 1, 2]
+        que: [overture, osm]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -21,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download lugares -p 'regiones-viajes.json.gz' -p 'regiones-wikidata.json.gz'
       - timeout-minutes: 45
-        run: pip install -q shapely && python3 -u herramientas/regiones.py s trozo ${{ matrix.cual }} 3 && ls -l s
+        run: pip install -q shapely duckdb && python3 -u herramientas/regiones_contornos.py s ${{ matrix.que }} && ls -l s
       - if: always()
         env:
           GH_TOKEN: ${{ github.token }}
