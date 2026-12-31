@@ -48,8 +48,11 @@ def sumar(q, que, nivel, g):
 
 
 def guardar(mas={}):
-    with gzip.open(SALE / f"regiones-trozo-{QUE}.json.gz", "wt") as f:
+    # Con otro nombre hasta que está entero: si se corta el tiempo, lo último que se guardó sirve.
+    de = pathlib.Path(f"{QUE}.gz")
+    with gzip.open(de, "wt") as f:
         json.dump({"formas": forma, "puntos": punto, **mas}, f, ensure_ascii=False, separators=(",", ":"))
+    de.replace(SALE / f"regiones-trozo-{QUE}.json.gz")
     print(len(forma), "contornos", len(punto), "puntos", flush=True)
 
 
@@ -106,7 +109,9 @@ elif QUE == "unidades":
     hay = {(v[0], v[3].lower()) for v in van}
     print("no están", [x for x in piden if x not in hay])
 
-elif QUE == "osm":
+elif QUE.startswith("osm"):
+    # osm-1-3: la segunda de tres partes.
+    k, de = (int(x) for x in (QUE.split("-") + ["0", "1"])[1:3]) if "-" in QUE else (0, 1)
 
     def pedir(q):
         for vez in range(4):
@@ -133,7 +138,7 @@ elif QUE == "osm":
             del todas[i]
     print("quedan", len(todas), [t.get("name:en", t["name"]) for t in list(todas.values())[:60]], flush=True)
     otros = {}
-    ids = sorted(todas)
+    ids = sorted(todas)[k::de]
     for a in range(0, len(ids), 60):
         for e in pedir(f"[out:json][timeout:300];rel(id:{','.join(map(str, ids[a : a + 60]))});out geom;"):
             lineas = [shapely.LineString([(p["lon"], p["lat"]) for p in m["geometry"] if p]) for m in e.get("members", []) if m["type"] == "way" and len([p for p in m.get("geometry", []) if p]) > 1]
@@ -149,5 +154,7 @@ elif QUE == "osm":
             sumar(q, t.get("boundary") or t.get("place") or t.get("natural") or "region", t.get("admin_level", ""), f)
             otros[q] = {k: v for k, v in t.items() if k in ("name", "name:es", "name:en", "alt_name", "place", "region:type", "boundary", "natural")}
         print(a, len(ids), len(forma), flush=True)
-        guardar({"rotulos": otros})
-        time.sleep(4)
+        if a % 600 == 0:
+            guardar({"rotulos": otros})
+        time.sleep(3)
+    guardar({"rotulos": otros})
