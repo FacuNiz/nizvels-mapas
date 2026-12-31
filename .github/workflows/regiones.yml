@@ -2,6 +2,10 @@
 name: Regiones con nombre
 on:
   workflow_dispatch:
+    inputs:
+      partes:
+        description: Cuáles juntar
+        default: '["osm", "wikidata", "naturales", "viajes"]'
   push:
     paths:
       - .github/workflows/regiones.yml
@@ -13,12 +17,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [osm, wikidata, montes, naturales, viajes]
+        que: ${{ fromJSON(inputs.partes || '["viajes"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - run: pip install -q shapely && python3 -u herramientas/regiones.py s ${{ matrix.que }} && ls -l s
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares s/* --clobber
+  contornos:
+    needs: juntar
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download lugares -p 'regiones-viajes.json.gz' -p 'regiones-wikidata.json.gz'
+      - run: pip install -q shapely && python3 -u herramientas/regiones.py s formas && ls -l s
       - if: always()
         env:
           GH_TOKEN: ${{ github.token }}
