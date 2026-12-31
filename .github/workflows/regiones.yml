@@ -1,4 +1,4 @@
-# Regiones con nombre que no son oficiales. Queda en la versión `lugares`. Corre al cambiar estos archivos o a mano.
+# Regiones con nombre que no son oficiales. Queda en la versión `lugares`. Corre a mano.
 name: Regiones con nombre
 on:
   workflow_dispatch:
@@ -6,10 +6,6 @@ on:
       partes:
         description: Cuáles juntar
         default: '["osm", "wikidata", "naturales", "viajes"]'
-  push:
-    paths:
-      - .github/workflows/regiones.yml
-      - herramientas/regiones.py
 permissions:
   contents: write
 jobs:

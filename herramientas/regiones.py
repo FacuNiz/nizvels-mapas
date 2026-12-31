@@ -296,3 +296,65 @@ elif QUE == "formas":
             print(k, len(tandas), len(forma), len(punto), flush=True)
     guardar("puntos", punto)
     guardar("contornos", forma)
+
+elif QUE == "trozo":
+    # Lo mismo que `formas`, pero solo lo que se va a usar y repartido entre varios trabajos: el tercer y el cuarto argumento
+    # son cuál y de cuántos. Si una tanda no contesta, se prueba por mitades.
+    import shapely
+
+    leer = lambda n: json.load(gzip.open(f"regiones-{n}.json.gz"))
+    v, w = leer("viajes"), leer("wikidata")
+    chicas = {"valley", "forest", "marsh", "swamp", "wetland", "canyon", "gorge", "depression", "basin", "fjord", "plain", "upland", "mountain chain", "glacial valley", "island group", "archipelago", "peninsula", "mountain range", "woodland"}
+    fuera = {"historical country", "drainage basin", "geographical feature", "territory", "scenic route", "road trip", "corridor", "WWF ecoregion", "ecoregion", "terrestrial ecoregion"}
+    propias = {q for q, x in w.items() if x.get("c") and not set(x["c"]) <= fuera and x.get("s", 0) >= (4 if set(x["c"]) <= chicas else 2)}
+    quiero = propias | {p for q in propias for p in w[q].get("partes", []) + w[q].get("contiene", [])}
+    quiero |= {x[0] for x in v["paginas"].values() if x[0] and x[1] not in ("country", "continent", "district", "país")}
+    quiero |= {i for r in v["regiones"] if r["tipo"] != "continent" for f in r["formas"] for i in f[1]} | {c[1] for r in v["regiones"] for c in r["ciudades"] if c[1]}
+    cual, cuantos = int(sys.argv[3]), int(sys.argv[4])
+    suyas = sorted(q for q in quiero if re.fullmatch(r"Q\d+", q))[cual::cuantos]
+    print("a buscar", len(quiero), "acá", len(suyas), flush=True)
+    forma, punto = {}, {}
+
+    def codigo(f):
+        """Partes de anillos, en dos milésimas de grado y cada punto como diferencia con el anterior."""
+        r = []
+        for p in shapely.get_parts(f):
+            r.append([])
+            for a in [p.exterior, *p.interiors]:
+                x = y = 0
+                d = []
+                for u, z in a.coords[:-1]:
+                    u, z = round(u * 2000), round(z * 2000)
+                    d += [u - x, z - y]
+                    x, y = u, z
+                r[-1].append(d)
+        return r
+
+    def pedir(ids):
+        V = "VALUES ?w { " + " ".join(f'"{q}"' for q in ids) + " }"
+        q = f"SELECT ?w ?x ?b ?l ?g WHERE {{ {V} ?x osmkey:wikidata ?w ; geo:hasGeometry/geo:asWKT ?g . OPTIONAL {{ ?x osmkey:boundary ?b }} OPTIONAL {{ ?x osmkey:admin_level ?l }} }}"
+        r = bajar("https://qlever.dev/api/osm-planet", urllib.parse.urlencode({"query": PREFIJOS + q}).encode(), {"Accept": "text/tab-separated-values", "Content-Type": "application/x-www-form-urlencoded"}, 1, 100)
+        if r is not None:
+            return [l.split("\t") for l in r.decode().split("\n")[1:] if l]
+        if len(ids) < 20:
+            print("SIN RESPUESTA", ids, flush=True)
+            return []
+        return pedir(ids[: len(ids) // 2]) + pedir(ids[len(ids) // 2 :])
+
+    empezo = time.time()
+    for a in range(0, len(suyas), 500):
+        for q, x, b, l, g in pedir(suyas[a : a + 500]):
+            q, g = texto(q), texto(g)
+            if g.startswith("POINT"):
+                punto.setdefault(q, [round(float(n), 4) for n in g[g.index("(") + 1 : -1].split()])
+            elif "POLYGON" in g[:14]:
+                try:
+                    f = shapely.set_precision(shapely.make_valid(shapely.from_wkt(g)), 0.0005)
+                    ps = [p for p in shapely.get_parts(f) if p.geom_type == "Polygon"]
+                    if ps:
+                        forma.setdefault(q, []).append([texto(b) if b else "", texto(l) if l else "", codigo(shapely.union_all(ps))])
+                except Exception as e:
+                    print("mal", x, str(e)[:80])
+        print(a, len(suyas), len(forma), len(punto), round(time.time() - empezo), "s", flush=True)
+        if a % 2500 == 0 or a + 500 >= len(suyas):
+            guardar(f"trozo-{cual}", {"formas": forma, "puntos": punto})
