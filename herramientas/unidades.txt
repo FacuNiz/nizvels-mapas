@@ -1,0 +1,12 @@
+ES|Portbou, Colera, Llançà, El Port de la Selva, La Selva de Mar, Cadaqués, Roses, Palau-saverdera, Castelló d'Empúries, Sant Pere Pescador, L'Armentera, L'Escala, Torroella de Montgrí, Bellcaire d'Empordà, Pals, Regencós, Begur, Palafrugell, Mont-ras, Palamós, Vall-llobrega, Calonge, Calonge i Sant Antoni, Castell-Platja d'Aro, Castell d'Aro, Platja d'Aro i s'Agaró, Sant Feliu de Guíxols, Santa Cristina d'Aro, Tossa de Mar, Lloret de Mar, Blanes
+ES|Dénia, Xàbia, Jávea, El Poble Nou de Benitatxell, Benitachell, Teulada, Teulada-Moraira, Benissa, Calp, Calpe, Altea, L'Alfàs del Pi, Benidorm, Finestrat, La Vila Joiosa, Villajoyosa, El Campello, Alacant, Alicante, Sant Joan d'Alacant, San Juan de Alicante, Mutxamel, Elx, Elche, Santa Pola, Guardamar del Segura, Torrevieja, Orihuela, Pilar de la Horadada, Rojales, San Fulgencio, Los Montesinos, San Miguel de Salinas
+IT|Arzachena, Golfo Aranci, Olbia, Monterosso al Mare, Vernazza, Riomaggiore, Pienza, Montalcino, San Quirico d'Orcia, Castiglione d'Orcia, Radicofani, Greve in Chianti, Radda in Chianti, Gaiole in Chianti, Castellina in Chianti, Barberino Tavarnelle, San Casciano in Val di Pesa, Castelnuovo Berardenga, Panzano
+US|East Hampton, Southampton, Provincetown
+MX|Solidaridad, Tulum, Puerto Morelos, Playa del Carmen, Urique, Batopilas, Batopilas de Manuel Gómez Morín, Guachochi, Bocoyna, Maguarichi, Uruachi, Ocampo, Guazapares, Chínipas
+BR|Barreirinhas, Santo Amaro do Maranhão, Primeira Cruz, Lençóis, Palmeiras, Mucugê, Andaraí, Ibicoara, Iraquara, Itaetê
+CL|Vicuña, Paihuano, Paiguano
+ZA|Mossel Bay, George, Knysna, Bitou, Garden Route, Eden
+GR|Meteora, Kalampaka, Kalabaka, Trikala
+VN|Hạ Long, Ha Long, Cát Hải, Cát Bà, Cẩm Phả, Vân Đồn
+AU|MacDonnell, Central Desert, Alice Springs, Barossa, Barossa Council, Light, Ulladulla
+PE|Pisac, Písac, Calca, Urubamba, Ollantaytambo, Yucay, Huayllabamba, Maras, Chinchero, Machupicchu, Machu Picchu, Lamay, Coya, Taray, San Salvador

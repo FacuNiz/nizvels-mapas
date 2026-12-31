@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Hasta dónde llegan las regiones con nombre, y los municipios y provincias que las arman. Uso: regiones_contornos.py carpeta overture|osm
+"""Hasta dónde llegan las regiones con nombre, y los municipios y provincias que las arman. Uso: regiones_contornos.py carpeta overture|osm|unidades
 
 overture  los límites de municipios y provincias, y las sierras, valles y penínsulas dibujadas (Overture Maps, ODbL), por su número de Wikidata
+unidades  todas las provincias y condados del mundo con su nombre, y los municipios de unidades.txt (Overture Maps)
 osm       las regiones que no son oficiales, de OpenStreetMap (© colaboradores, ODbL), con Overpass: un pedido por vez
 """
 import gzip
@@ -82,6 +83,28 @@ if QUE == "overture":
         for q, c, g in filas:
             sumar(q, c or tipo, "", shapely.from_wkb(bytes(g)))
         guardar()
+
+elif QUE == "unidades":
+    import duckdb
+
+    piden = [(l.split("|")[0], n.strip().lower()) for l in open(pathlib.Path(__file__).parent / "unidades.txt") for n in l.split("|")[1].split(",")]
+    db = duckdb.connect()
+    db.execute("INSTALL spatial; LOAD spatial; INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2'; SET preserve_insertion_order=false; SET http_retries=8")
+    db.execute("CREATE TABLE p (c VARCHAR, n VARCHAR)")
+    db.executemany("INSERT INTO p VALUES (?, ?)", piden)
+    filas = db.execute(f"""SELECT country, region, subtype, names.primary, list_distinct(map_values(names.common)), ST_AsWKB(ST_SimplifyPreserveTopology(geometry, 0.0005))
+        FROM read_parquet('{S3}/theme=divisions/type=division_area/*') WHERE is_land AND names.primary IS NOT NULL
+        AND (subtype IN ('region', 'county') OR (subtype IN ('localadmin', 'locality') AND (country, lower(names.primary)) IN (SELECT (c, n) FROM p)))""").fetchall()
+    van = []
+    for c, r, t, n, otros, g in filas:
+        f = shapely.set_precision(shapely.make_valid(shapely.from_wkb(bytes(g))), 0.0005)
+        if f.area:
+            van.append([c, r or "", t, n, sorted(otros or [])[:60], codigo(f)])
+    with gzip.open(SALE / "regiones-unidades.json.gz", "wt") as f:
+        json.dump(van, f, ensure_ascii=False, separators=(",", ":"))
+    print(len(van), "unidades")
+    hay = {(v[0], v[3].lower()) for v in van}
+    print("no están", [x for x in piden if x not in hay])
 
 elif QUE == "osm":
 

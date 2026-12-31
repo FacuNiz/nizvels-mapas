@@ -2,10 +2,12 @@
 name: Contornos de regiones
 on:
   workflow_dispatch:
+    inputs:
+      que:
+        default: '["overture", "osm", "unidades"]'
   push:
     paths:
-      - .github/workflows/regiones-trozos.yml
-      - herramientas/regiones_contornos.py
+      - herramientas/unidades.txt
 permissions:
   contents: write
 jobs:
@@ -13,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [overture, osm]
+        que: ${{ fromJSON(inputs.que || '["unidades"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
