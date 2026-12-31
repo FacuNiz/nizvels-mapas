@@ -1,0 +1,25 @@
+# Regiones con nombre que no son oficiales. Queda en la versión `lugares`. Corre al cambiar estos archivos o a mano.
+name: Regiones con nombre
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/regiones.yml
+      - herramientas/regiones.py
+permissions:
+  contents: write
+jobs:
+  juntar:
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [osm, wikidata, montes, naturales, viajes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install -q shapely && python3 -u herramientas/regiones.py s ${{ matrix.que }} && ls -l s
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload lugares s/* --clobber
